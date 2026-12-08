@@ -1,0 +1,88 @@
+# Read-only smoke checks for MOSS instances.
+#
+# Each check is one GET request. A check passes when the response has the
+# expected status code and, if given, a Content-Type starting with
+# `content_type` and a body containing `contains`.
+#
+# `skip` lists instances where a check is known not to hold yet, with the
+# reason. Remove the entry once the instance is fixed so the check runs again.
+
+instances:
+  dev: https://moss.dev.dbpedia.link
+  prod: https://moss.mods.dbpedia.org
+
+checks:
+  - id: frontend
+    path: /
+    accept: text/html
+    status: 200
+    content_type: text/html
+    contains: "<html"
+
+  - id: modules
+    path: /modules
+    accept: application/hal+json
+    status: 200
+    contains: '"modules"'
+
+  - id: module-keyword
+    path: /modules/keyword
+    accept: application/hal+json
+    status: 200
+    contains: '"keyword"'
+
+  - id: module-keyword-template
+    path: /modules/keyword/template
+    accept: text/turtle
+    status: 200
+
+  - id: terminologies
+    path: /terminologies
+    accept: application/hal+json
+    status: 200
+
+  - id: facets
+    path: /facets
+    accept: application/hal+json
+    status: 200
+
+  - id: entries
+    path: /entries
+    accept: application/hal+json
+    status: 200
+
+  - id: search
+    path: /api/v1/search?query=dbpedia
+    accept: application/json
+    status: 200
+    content_type: application/json
+    skip:
+      prod: "/api/v1/search returns 404 on prod (dbpedia/databus-moss#55)"
+
+  - id: sparql
+    path: /sparql?query=SELECT%20*%20WHERE%20%7B%3Fs%20%3Fp%20%3Fo%7D%20LIMIT%201
+    accept: application/sparql-results+json
+    status: 200
+    contains: '"bindings"'
+
+  - id: anonymous-user-is-public
+    path: /users/me
+    accept: application/json
+    status: 200
+    contains: '"public"'
+    skip:
+      dev: "/users/me returns 404 on dev (dbpedia/databus-moss#55)"
+
+  - id: roles-require-auth
+    path: /roles
+    accept: application/json
+    status: 401
+    skip:
+      dev: "/roles returns 404 on dev (dbpedia/databus-moss#55)"
+
+  - id: permissions-require-auth
+    path: /permissions
+    accept: application/json
+    status: 401
+    skip:
+      dev: "/permissions returns 404 on dev (dbpedia/databus-moss#55)"

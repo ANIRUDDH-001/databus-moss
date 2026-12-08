@@ -73,3 +73,19 @@ Create a `.env` file in the project root:
 | `AUTH_ADMIN_USERS` | `user1,user2` | Comma-separated list of usernames granted admin access in MOSS. |
 | `AUTH_ORIGIN` | `https://moss.example.org` | Public URL of the frontend. Used for OIDC redirect validation. Must match how users access the app. |
 
+## Smoke Tests
+
+`smoke-tests/` holds read-only smoke tests for running MOSS instances. They only send GET requests, so they are safe to run against production.
+
+The [Smoke tests](.github/workflows/smoke-tests.yml) workflow runs them every day against the development (`https://moss.dev.dbpedia.link`) and production (`https://moss.mods.dbpedia.org`) instances, as separate jobs. To run it by hand, open the workflow in the Actions tab, choose **Run workflow** and pick `dev`, `prod` or `both`.
+
+To run them locally:
+
+```
+pip install -r smoke-tests/requirements.txt
+MOSS_INSTANCE=prod pytest smoke-tests -v -rs
+```
+
+`MOSS_INSTANCE` selects an instance from `smoke-tests/expectations.yml` (default `dev`). Set `MOSS_BASE_URL` instead to test another instance, such as a local deployment at `http://localhost:3000`; then no per-instance skips apply.
+
+To add a check, add an entry to `checks` in `smoke-tests/expectations.yml` with the path, the `Accept` header, the expected status and, optionally, `content_type` and `contains`. If a check does not hold on one instance yet, add a `skip` entry for that instance with the reason, and remove it once the instance is fixed. Checks that need more than a status and a substring go in `smoke-tests/test_read_only.py`.

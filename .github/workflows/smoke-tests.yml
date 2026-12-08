@@ -1,0 +1,50 @@
+name: Smoke tests
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      instance:
+        description: MOSS instance to test
+        type: choice
+        options: [both, dev, prod]
+        default: both
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      instances: ${{ steps.pick.outputs.instances }}
+    steps:
+      - id: pick
+        env:
+          CHOICE: ${{ inputs.instance || 'both' }}
+        run: |
+          if [ "$CHOICE" = "both" ]; then
+            echo 'instances=["dev","prod"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "instances=[\"$CHOICE\"]" >> "$GITHUB_OUTPUT"
+          fi
+
+  smoke:
+    needs: select
+    name: smoke (${{ matrix.instance }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        instance: ${{ fromJSON(needs.select.outputs.instances) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r smoke-tests/requirements.txt
+      - name: Run read-only smoke tests
+        env:
+          MOSS_INSTANCE: ${{ matrix.instance }}
+        run: pytest smoke-tests -v -rs
